@@ -1,4 +1,5 @@
-# Ignore everything in this directory
+# Ignore everything in this directory (data is tracked by DVC)...
 *
-# Except this file
+# ...except this file and the DVC pointer files
 !.gitignore
+!*.dvc

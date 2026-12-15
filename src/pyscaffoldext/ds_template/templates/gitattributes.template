@@ -1,0 +1,15 @@
+# Normalise line endings to LF in the repository
+* text=auto eol=lf
+
+# Binary files: never diff or normalise
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.pdf binary
+*.parquet binary
+*.pkl binary
+*.joblib binary
+*.onnx binary
+*.zip binary
+*.gz binary

@@ -1,55 +1,97 @@
-# Set the Python version
+# Python version used for the virtual environment
 python_version := "3.12"
 
-# Default recipe to display available commands
+# Display available commands
 default:
     @just --list
 
-# Create a virtual environment using uv with specified Python version and set up pre-commit
-setup:
-    @echo "Creating virtual environment using Python {{python_version}}..."
-    uv venv --python {{python_version}}
-    @echo "Virtual environment created."
-    @echo "Installing pre-commit hooks..."
-    @just run uv sync
-    @just run pre-commit install && pre-commit autoupdate && pre-commit run -a -v
-    @echo "Pre-commit hooks installed."
-    @echo "To activate the environment, run: just activate"
-
-
-# Run a command in the virtual environment
-run *ARGS:
-    @if [ ! -d ".venv" ]; then \
-        echo "Virtual environment not found. Creating one..."; \
-        uv venv --python {{python_version}}; \
-    fi
-    @source .venv/bin/activate && {{ ARGS }}
-
-# Activate the virtual environment
-activate:
+# Personalise a project created from the GitHub template (project name, author, email) and commit it
+init project_name=`basename "$PWD"`:
     #!/usr/bin/env bash
-    source .venv/bin/activate
-    echo "Virtual environment activated. Run 'deactivate' to exit."
-    $SHELL
+    set -euo pipefail
+    files=(pyproject.toml README.md CONTRIBUTING.md LICENSE.txt Dockerfile .env-template)
+    old_name=$(sed -n 's/^name = "\(.*\)"$/\1/p' pyproject.toml | head -n 1)
+    old_author=$(sed -n 's/^authors = \[{ name = "\(.*\)", email = ".*" }\]$/\1/p' pyproject.toml)
+    old_email=$(sed -n 's/^authors = \[{ name = ".*", email = "\(.*\)" }\]$/\1/p' pyproject.toml)
+    new_author=$(git config user.name || echo "$old_author")
+    new_email=$(git config user.email || echo "$old_email")
+    package_name=$(sed -n 's/^packages = \["src\/\(.*\)"\]$/\1/p' pyproject.toml)
+    edit() { sed -i.bak "$1" "$2" && rm -f "$2.bak"; }
+    replace() {
+        if [ -n "$1" ] && [ "$1" != "$2" ]; then
+            echo "Replacing '$1' -> '$2'"
+            for f in "${files[@]}"; do edit "s|$1|$2|g" "$f"; done
+        fi
+    }
+    new_name="{{project_name}}"
+    if [ "$old_name" = "$package_name" ]; then
+        # The package directory shares the project name: only rename the distribution and the title
+        if [ "$old_name" != "$new_name" ]; then
+            echo "Renaming project '$old_name' -> '$new_name' (package src/$package_name is kept)"
+            edit "s|^name = \"$old_name\"$|name = \"$new_name\"|" pyproject.toml
+            edit "s|^# $old_name$|# $new_name|" README.md
+        fi
+    else
+        replace "$old_name" "$new_name"
+    fi
+    replace "$old_author" "$new_author"
+    replace "$old_email" "$new_email"
+    sed -i.bak "s/^Copyright (c) [0-9]\{4\}/Copyright (c) $(date +%Y)/" LICENSE.txt && rm -f LICENSE.txt.bak
+    if command -v uv >/dev/null && [ -f uv.lock ]; then uv lock --quiet; fi
+    git add "${files[@]}"
+    if [ -f uv.lock ]; then git add uv.lock; fi
+    if git diff --cached --quiet; then
+        echo "Nothing to change: project is already initialised."
+    else
+        git commit --quiet --no-verify -m "chore: initialize project from template"
+        echo "Committed. Next: just setup"
+    fi
 
-# Deactivate the virtual environment
-deactivate:
-    @echo "To deactivate the virtual environment, simply run 'deactivate' in your shell."
-    @echo "If you're in a subshell created by 'just activate', type 'exit' to leave it."
+# Install dependencies, initialise DVC and install the git hooks (safe to re-run)
+setup:
+    uv sync --python {{python_version}}
+    @if [ ! -d .dvc ]; then \
+        uv run dvc init --quiet && \
+        git add .dvc .dvcignore && \
+        git commit --quiet --no-verify -m "chore: initialize DVC" -- .dvc .dvcignore && \
+        echo "DVC initialised and committed."; \
+    fi
+    uv run pre-commit install --install-hooks -t pre-commit -t pre-push
+    @echo "Done. Activate the environment with: source .venv/bin/activate"
 
+# Create a GitHub repository for this project and push it (requires an authenticated gh CLI)
+publish visibility="private":
+    gh repo create --source . --remote origin --{{visibility}} --push
 
-# Install project dependencies using uv sync
+# Run a command inside the virtual environment (e.g. `just run python -V`)
+run *ARGS:
+    uv run {{ARGS}}
+
+# Install project dependencies
 install:
-    @echo "Installing project dependencies..."
-    @just run uv sync
+    uv sync
 
-# Update project dependencies using uv sync with upgrade
+# Upgrade project dependencies (and the lock file)
 update:
-    @echo "Updating project dependencies..."
-    @just run uv sync --upgrade
+    uv sync --upgrade
 
-# Clean up the virtual environment
+# Run the test suite
+test *ARGS:
+    uv run pytest {{ARGS}}
+
+# Lint and format the code
+lint:
+    uv run ruff check --fix .
+    uv run ruff format .
+
+# Open a marimo notebook in the editor (e.g. `just notebook notebooks/eda.py`)
+notebook path="notebooks/template.py":
+    uv run marimo edit {{path}}
+
+# Run all pre-commit hooks against all files
+pre-commit:
+    uv run pre-commit run --all-files
+
+# Remove the virtual environment and caches
 clean:
-    @echo "Removing virtual environment..."
-    rm -rf .venv
-    @echo "Virtual environment removed."
+    rm -rf .venv .pytest_cache .ruff_cache .coverage htmlcov

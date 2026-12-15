@@ -1,7 +1,6 @@
-# ${title}
+# ${name}
 
-[![License](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![Python](https://img.shields.io/badge/python-3.10%20%7C%203.11%20%7C%203.12-blue)](pyproject.toml)
+[![Python](https://img.shields.io/badge/python-3.11%20%7C%203.12%20%7C%203.13-blue)](pyproject.toml)
 [![Code style: ruff](https://img.shields.io/badge/code%20style-ruff-000000.svg)](https://github.com/astral-sh/ruff)
 [![DVC](https://img.shields.io/badge/DVC-Data%20Version%20Control-945DD6)](https://dvc.org/)
 [![pre-commit](https://img.shields.io/badge/pre--commit-enabled-brightgreen?logo=pre-commit)](https://github.com/pre-commit/pre-commit)
@@ -20,35 +19,50 @@
 
 ### Prerequisites
 
-- Python 3.10 or higher
+- Python 3.11 or higher
 - [uv](https://github.com/astral-sh/uv) for package management
+- [just](https://github.com/casey/just) task runner
+- [gh](https://cli.github.com/) GitHub CLI (optional, to create repositories)
 - [Docker](https://www.docker.com/) (optional)
 
 ### Installation
 
-1. Clone the repository:
+1. Get the code:
    ```bash
-   git clone https://github.com/yourusername/${title}.git
-   cd ${title}
+   # New project from the GitHub template
+   gh repo create my-project --template <owner>/ds-template-project --private --clone
+   cd my-project
+   just init    # renames the project after the folder, sets author/email from git config, commits
+
+   # ...or an existing project
+   git clone https://github.com/<owner>/${name}.git
+   cd ${name}
    ```
 
 2. Set up the development environment:
    ```bash
-   uv venv
-   source .venv/bin/activate
-   uv sync
+   just setup   # installs dependencies, initialises (and commits) DVC, installs the git hooks
    ```
 
-3. Install pre-commit hooks:
+   Or, without [just](https://github.com/casey/just):
    ```bash
-   pre-commit install
+   uv sync
+   uv run dvc init && git add .dvc .dvcignore && git commit -m "chore: initialize DVC"
+   uv run pre-commit install --install-hooks -t pre-commit -t pre-push
    ```
+
+3. Publish a new project to GitHub (optional):
+   ```bash
+   just publish   # gh repo create --source . --private --push
+   ```
+
+The source package lives in `src/${package}/`.
 
 ### Environment Setup
 
 1. Copy the environment template:
    ```bash
-   cp .env.template .env
+   cp .env-template .env
    ```
 
 2. Edit `.env` with your configurations following [twelve-factor](https://12factor.net/) methodology.
@@ -70,48 +84,61 @@ dvc push
 
 ### Training Pipeline
 
+Example workflow (create these modules inside `src/${package}/`):
+
 1. Prepare data:
    ```bash
-   python src/data/make_dataset.py
+   uv run python -m ${package}.data.make_dataset
    ```
 
 2. Train model:
    ```bash
-   python src/models/train_model.py
+   uv run python -m ${package}.models.train_model
    ```
 
 3. Evaluate results:
    ```bash
-   python src/models/evaluate.py
+   uv run python -m ${package}.models.evaluate
    ```
 
 ## 🗂️ Project Structure
 
 ```
-├── data/               # Data directory (DVC tracked)
-│   ├── raw/           # Raw, immutable data
-│   ├── processed/     # Cleaned, transformed data
-│   └── features/      # Engineered features
-├── models/            # Trained models
-├── notebooks/         # Jupyter notebooks
-├── src/              # Source code
-│   ├── data/         # Data processing scripts
-│   ├── features/     # Feature engineering
-│   └── models/       # Model training and inference
-├── tests/            # Unit and integration tests
-├── .env.template     # Environment variables template
-├── .gitignore       # Git ignore rules
+├── data/                    # Data directory (contents tracked by DVC)
+│   ├── raw/                 # Raw, immutable data
+│   ├── staging/             # Intermediate data
+│   ├── processed/           # Cleaned, transformed data
+│   └── model_features/      # Engineered features
+├── notebooks/               # marimo notebooks (plain .py files)
+├── sql/                     # SQL queries (linted with sqlfluff)
+├── src/${package}/          # Source code
+├── tests/                   # Unit tests
+├── .env-template            # Environment variables template
 ├── .pre-commit-config.yaml  # Pre-commit hooks
-├── pyproject.toml    # Project dependencies
-└── README.md         # Project documentation
+├── Dockerfile               # Container image
+├── justfile                 # Task runner recipes
+├── pyproject.toml           # Project metadata and dependencies
+├── ruff.toml                # Lint and format configuration
+└── README.md                # Project documentation
 ```
 
+
+## 📓 Notebooks
+
+Notebooks use [marimo](https://marimo.io/): they are plain Python files, so they diff cleanly in git,
+can be imported and run as scripts, and re-execute dependent cells automatically.
+
+```bash
+uv run marimo edit notebooks/template.py   # or: just notebook
+uv run marimo run notebooks/template.py    # serve the notebook as an app
+uv run python notebooks/template.py        # run it as a script
+```
 
 ## 🧪 Testing
 
 Run the test suite:
 ```bash
-pytest
+uv run pytest   # or: just test
 ```
 
 ## 📈 Model Performance
@@ -128,8 +155,8 @@ pytest
 
 Build and run the Docker container:
 ```bash
-docker build -t ${title} .
-docker run -p 8000:8000 ${title}
+docker build -t ${name} .
+docker run --rm ${name}
 ```
 
 ### Model Versioning
@@ -149,12 +176,13 @@ docker run -p 8000:8000 ${title}
 
 ### CI/CD Pipeline
 
-This project uses automated CI/CD pipelines that are triggered by git tags. The pipeline:
+[`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs on every push to `main` and on pull requests:
 
-1. Runs all tests
-2. Validates code quality
-3. Builds Docker container
-4. Deploys to staging/production
+1. Installs the dependencies with uv
+2. Runs all pre-commit hooks (ruff, marimo check, gitleaks, sqlfluff, mypy, ...)
+3. Runs the test suite
+
+Extend it with Docker builds and deployments (e.g. triggered by git tags) as the project matures.
 
 > ⚠️ **Important**: Always push model updates to DVC before creating git tags
 
@@ -166,4 +194,4 @@ For more information on our deployment strategy, see [12factor - build release r
 * **[Your Name]** - Lead Data Scientist - [email@example.com](mailto:email@example.com)
 
 ### Contributors
-See the [CONTRIBUTORS.md](CONTRIBUTORS.md) file for the list of contributors to this project.
+See [CONTRIBUTING.md](CONTRIBUTING.md) for how to contribute to this project.

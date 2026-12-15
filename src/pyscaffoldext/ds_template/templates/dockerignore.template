@@ -15,7 +15,6 @@ venv/
 ENV/
 env.bak/
 venv.bak/
-uv.lock
 
 # Testing
 .tox/
@@ -60,7 +59,9 @@ temp/
 docs/_build/
 site/
 
-# Jupyter Notebook
+# Notebooks
+notebooks/
+__marimo__/
 .ipynb_checkpoints
 *.ipynb
 

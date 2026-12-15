@@ -16,10 +16,8 @@ Please note that this project is governed by our Code of Conduct. By participati
    ```
 3. Set up your development environment:
    ```bash
-   uv venv
-   source .venv/bin/activate
-   uv pip install -e ".[dev]"
-   pre-commit install
+   uv sync
+   uv run pre-commit install
    ```
 
 ## Development Workflow
@@ -37,9 +35,9 @@ Please note that this project is governed by our Code of Conduct. By participati
 
 3. Run tests and linting:
    ```bash
-   pytest
-   ruff check .
-   ruff format .
+   uv run pytest
+   uv run ruff check .
+   uv run ruff format .
    ```
 
 4. Commit your changes:
@@ -47,7 +45,7 @@ Please note that this project is governed by our Code of Conduct. By participati
    git add .
    git commit -m "feat: your descriptive commit message"
    ```
-   
+
    We follow [Conventional Commits](https://www.conventionalcommits.org/) for commit messages.
 
 5. Push to your fork:
@@ -59,7 +57,7 @@ Please note that this project is governed by our Code of Conduct. By participati
 
 ## Pull Request Guidelines
 
-- Fill out the PR template completely
+- Describe what the PR changes and why
 - Include tests for new functionality
 - Update documentation as needed
 - Ensure CI passes (tests, linting, type checking)
@@ -68,7 +66,8 @@ Please note that this project is governed by our Code of Conduct. By participati
 ## Data Science Specific Guidelines
 
 ### Notebooks
-- Clean notebooks before committing (clear outputs)
+- Notebooks are [marimo](https://marimo.io/) `.py` files: no outputs are stored, so they can be committed directly
+- Run `uv run marimo check notebooks/` before committing
 - Move reusable code to Python modules
 - Use DVC for data versioning
 

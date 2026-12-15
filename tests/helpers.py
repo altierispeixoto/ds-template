@@ -1,4 +1,3 @@
-# TODO: Try always to keep this file in sync with the helpers.template
 import os
 import shlex
 import stat
@@ -11,14 +10,10 @@ from time import sleep
 from uuid import uuid4
 from warnings import warn
 
-from pyscaffold.shell import get_executable
-
 IS_POSIX = os.name == "posix"
 
 PYTHON = sys.executable
-"""Same python executable executing the tests... Hopefully the one inside the virtualenv
-inside tox folder. If we install packages by mistake is not a huge problem.
-"""
+"""Same python executable executing the tests (inside the project virtualenv)."""
 
 
 def uniqstr():
@@ -63,7 +58,7 @@ def run(*args, **kwargs):
         else:
             args = args[0]
 
-    if args[0] in ("python", "putup", "pip", "tox", "pytest", "pre-commit"):
+    if args[0] in ("python", "putup", "pip", "pytest", "pre-commit", "ruff"):
         raise SystemError("Please specify an executable with explicit path")
 
     opts = dict(stderr=STDOUT, universal_newlines=True)
@@ -79,32 +74,3 @@ def run(*args, **kwargs):
         msg = "\n******************** Terminal ($? = {}) ********************\n{}"
         print(msg.format(ex.returncode, ex.output))
         raise
-
-
-def run_common_tasks(tests=True, docs=True, pre_commit=True, install=True):
-    # Requires tox, setuptools_scm and pre-commit in setup.cfg ::
-    # opts.extras_require.testing
-    if tests:
-        run(f"{PYTHON} -m tox")
-
-    run(f"{PYTHON} -m tox -e build")
-    wheels = list(Path("dist").glob("*.whl"))
-    assert wheels
-
-    run(f"{PYTHON} setup.py --version")
-
-    if docs:
-        run(f"{PYTHON} -m tox -e docs,doctests")
-
-    if pre_commit:
-        try:
-            run(f"{PYTHON} -m pre_commit run --all-files")
-        except CalledProcessError:
-            print(run(get_executable("git"), "diff"))
-            raise
-
-    if install:
-        assert Path(".venv").exists(), "Please use --venv when generating the project"
-        venv_pip = get_executable("pip", prefix=".venv", include_path=False)
-        assert venv_pip, "Pip not found, make sure you have used the --venv option"
-        run(venv_pip, "install", wheels[0])

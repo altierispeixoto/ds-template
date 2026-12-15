@@ -1,78 +1,47 @@
-# Enable Ruff's default rules plus additional ones
-lint.select = [
-    "ALL",            # All rules
-    "ASYNC",          # Additional async/await checks
-    "B",             # Bugbear: detecting potential bugs
-    "C4",            # Flake8 comprehensions
-    "DTZ",           # Datetime checks
-    "EM",            # Error messages
-    "ERA",           # Commented-out code detection
-    "INT",           # gettext functions
-    "NPY",           # NumPy-specific rules
-    "PD",            # Pandas-specific rules
-    "PT",            # pytest-specific rules
-    "RUF",           # Ruff-specific rules
-    "S",             # Security checks
-    "SIM",           # Code simplification
-    "SLOT",          # __slots__ checks
-]
+line-length = 120
+target-version = "py311"  # keep in sync with requires-python in pyproject.toml
 
-# Ignore specific rules
-lint.ignore = [
+[lint]
+# Enable every rule, then opt out of the ones that don't fit below
+select = ["ALL"]
+
+ignore = [
+    "COM812",        # Trailing comma (conflicts with the formatter)
+    "ISC001",        # Implicit string concatenation (conflicts with the formatter)
     "D100",          # Missing docstring in public module
     "D104",          # Missing docstring in public package
-    "D203",          # One blank line before class docstring
-    "D212",          # Multi-line docstring should start at the first line
     "E501",          # Line too long (handled by formatter)
     "PLR0913",       # Too many arguments to function call
-    "PD901",         # DataFrame variable name should be df
-    "S101",          # Use of assert detected (pytest needs this)
 ]
 
-# Allow autofix for all enabled rules (when `--fix` is provided)
-lint.fixable = ["ALL"]
-lint.unfixable = []
-
-# Exclude a variety of commonly ignored directories.
-exclude = [
-    ".bzr",
-    ".direnv",
-    ".eggs",
-    ".git",
-    ".git-rewrite",
-    ".hg",
-    ".mypy_cache",
-    ".nox",
-    ".pants.d",
-    ".pytype",
-    ".ruff_cache",
-    ".svn",
-    ".tox",
-    ".venv",
-    "__pypackages__",
-    "_build",
-    "buck-out",
-    "build",
-    "dist",
-    "node_modules",
-    "venv",
-]
-
-# Same as Black.
-line-length = 120
+fixable = ["ALL"]
+unfixable = []
 
 # Allow unused variables when underscore-prefixed.
-lint.dummy-variable-rgx = "^(_+|(_+[a-zA-Z0-9_]*[a-zA-Z0-9]+?))$"
-
-# Assume Python 3.10.
-target-version = "py312"
+dummy-variable-rgx = "^(_+|(_+[a-zA-Z0-9_]*[a-zA-Z0-9]+?))$"
 
 [lint.per-file-ignores]
-# Tests can use assert statements and relative imports
-"tests/**/*" = ["S101", "TID252"]
+"tests/**/*" = [
+    "S101",          # Use of assert (pytest needs this)
+    "PLR2004",       # Magic values in comparisons
+    "N806",          # Uppercase variable names (e.g. X for features)
+    "INP001",        # Implicit namespace package
+]
+"notebooks/**/*.py" = [
+    # marimo cells are functions named `_` that import locally and return their outputs
+    "ANN",           # Type annotations on cell functions
+    "D",             # Docstrings
+    "B018",          # Useless expression (the last expression of a cell is displayed)
+    "ERA001",        # Commented-out code (examples)
+    "F401",          # Unused imports
+    "F841",          # Unused local variables
+    "PLC0415",       # Imports inside cell functions
+    "RET",           # Return style of cell functions
+    "T201",          # print
+    "INP001",        # Implicit namespace package
+]
 
 [lint.mccabe]
-# Unlike Flake8, default to a complexity level of 10.
 max-complexity = 10
 
 [lint.pycodestyle]
@@ -83,29 +52,13 @@ convention = "google"
 
 [lint.isort]
 force-single-line = true
-combine-as-imports = true
-known-first-party = ["${name}"]
-section-order = ["future", "standard-library", "third-party", "first-party", "local-folder"]
+known-first-party = ["${package}"]
 
 [lint.flake8-bugbear]
 extend-immutable-calls = ["fastapi.Depends", "fastapi.Query", "fastapi.Body"]
 
-[lint.pyupgrade]
-# Preserve types, even if a file imports `from __future__ import annotations`.
-keep-runtime-typing = true
-
-[lint.pylint]
-max-args = 8
-
 [format]
-# Like Black, use double quotes for strings.
 quote-style = "double"
-
-# Like Black, indent with spaces, rather than tabs.
 indent-style = "space"
-
-# Like Black, respect magic trailing commas.
 skip-magic-trailing-comma = false
-
-# Like Black, automatically detect the appropriate line ending.
 line-ending = "auto"

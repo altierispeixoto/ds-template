@@ -1,47 +1,11 @@
-# Ignore all files in this directory by default
-*
-
-# Keep directories but ignore their contents
-# Data directories
-!raw/
-raw/*
-!raw/.gitkeep
-
-!interim/
-interim/*
-!interim/.gitkeep
-
-!processed/
-processed/*
-!processed/.gitkeep
-
-!external/
-external/*
-!external/.gitkeep
-
-# Model directories
-!models/
-models/*
-!models/.gitkeep
-!models/README.md
-
-# Features
-!features/
-features/*
-!features/.gitkeep
-
-# DVC files
-!*.dvc
-!.dvcignore
-!dvc.yaml
-!dvc.lock
-
-# Experiment tracking
-!mlruns/
-mlruns/*
-!mlruns/.gitkeep
-
-# Documentation about data
-!README.md
-!DATACARD.md
-!CHANGELOG.md
+# Data is versioned with DVC, not git.
+# Ignore everything at this level except docs, DVC metadata and the managed sub-folders
+# (each sub-folder has its own .gitignore that ignores its contents).
+/*
+!/.gitignore
+!/README.md
+!/*.dvc
+!/raw/
+!/staging/
+!/processed/
+!/model_features/
