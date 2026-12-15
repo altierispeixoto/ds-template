@@ -1,4 +1,4 @@
-"""Run scripts/new-ds-project.sh end-to-end against a fake ``gh`` backed by local git repos."""
+"""Run `ds new` end-to-end against a fake ``gh`` backed by local git repos."""
 
 import os
 import shutil
@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 from pyscaffold import cli
 
-SCRIPT = Path(__file__).parent.parent / "scripts" / "new-ds-project.sh"
+DS = Path(__file__).parent.parent / "scripts" / "ds"
 TEMPLATE = "tester/ds-template-project"
 
 FAKE_GH = r"""#!/usr/bin/env bash
@@ -72,10 +72,20 @@ def env(tmpfolder):
     }
 
 
-def run_script(env, *args):
+def run_script(env, *args, stdin=None):
     return subprocess.run(
-        [str(SCRIPT), *args], env=env, capture_output=True, text=True, check=False, cwd=os.getcwd()
+        [str(DS), "new", *args],
+        env=env,
+        input=stdin,
+        capture_output=True,
+        text=True,
+        check=False,
+        cwd=os.getcwd(),
     )
+
+
+def run_interactive(env, answers, *args):
+    return run_script({**env, "DS_FORCE_INTERACTIVE": "1"}, *args, stdin="\n".join(answers) + "\n")
 
 
 def git(*args, cwd):
@@ -134,3 +144,32 @@ def test_refuses_existing_remote_repository(env, tmpfolder):
 @pytest.mark.parametrize("args", [[], ["bad name"], ["a", "b"], ["x", "--bogus"]])
 def test_invalid_arguments(env, args):
     assert run_script(env, *args).returncode != 0
+
+
+def test_interactive_prompts(env, tmpfolder):
+    # invalid name first, then valid answers; empty visibility answer keeps the default (private)
+    result = run_interactive(env, ["bad name", "acme-int", "Interactive project", "", "y"], "--no-setup")
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "no spaces" in result.stderr
+
+    pyproject = (tmpfolder / "acme-int" / "pyproject.toml").read_text()
+    assert 'name = "acme-int"' in pyproject
+    assert 'description = "Interactive project"' in pyproject
+    calls = (tmpfolder / "fake_github" / "calls.log").read_text()
+    assert "gh repo create tester/acme-int --template" in calls
+    assert "--private" in calls
+
+
+def test_interactive_public_and_flags_skip_prompts(env, tmpfolder):
+    # --description is given, so only name, visibility and confirmation are asked
+    result = run_interactive(env, ["acme-pub", "public", "y"], "--no-setup", "-d", "From flag")
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "--public --description From flag" in (tmpfolder / "fake_github" / "calls.log").read_text()
+
+
+def test_interactive_cancel_creates_nothing(env, tmpfolder):
+    result = run_interactive(env, ["acme-no", "", "", "n"], "--no-setup")
+    assert result.returncode == 0
+    assert "Cancelled" in result.stdout
+    assert not (tmpfolder / "acme-no").exists()
+    assert not list((tmpfolder / "fake_github").glob("*.git"))

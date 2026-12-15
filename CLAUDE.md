@@ -42,9 +42,13 @@ pre-commit run --all-files
 
 **`scripts/build_github_template.sh`** — Renders the extension output (placeholder name `my-ds-project`, fixed package `core`) into the GitHub template repository (`../ds-template-project`). Change templates here, never in the template repo.
 
-**`scripts/new-ds-project.sh`** — One-command project creation from the GitHub template (gh repo create → clone → `just init` → `just setup` → push). Tested end-to-end against a fake `gh` in `tests/test_new_project_script.py`.
+**`scripts/ds`** — The `ds` CLI (`ds new`, `ds doctor`, `ds template rebuild`) dispatching to the scripts below; resolves its own symlink to find them (`tests/test_ds_command.py`).
 
-**`scripts/install.sh`** — Links `new-ds-project` into `~/.local/bin` and checks prerequisites (tested with a fake HOME in `tests/test_install_script.py`).
+**`scripts/new-project.sh`** — `ds new`: project creation from the GitHub template (gh repo create → clone → `just init` → `just setup` → push), interactive prompts when no name is given in a terminal (`DS_FORCE_INTERACTIVE=1` forces them in tests). Tested end-to-end against a fake `gh` in `tests/test_new_project_script.py`.
+
+**`scripts/doctor.sh`** — `ds doctor`: checks tools, gh login, template reachability, git identity and PATH.
+
+**`scripts/install.sh`** — Links `ds` into `~/.local/bin`, removes the old `new-ds-project` link and runs `ds doctor` (tested with a fake HOME in `tests/test_install_script.py`).
 
 **`conftest.py` / `helpers.py`** — Shared test fixtures and utilities for spinning up a temporary PyScaffold project environment.
 

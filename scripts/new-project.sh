@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Create a new Data Science project on GitHub from the ds-template-project template,
+# `ds new`: create a Data Science project on GitHub from the ds-template-project template,
 # clone it, personalise it, install everything and push.
 #
-# Install:  ln -s "$PWD/scripts/new-ds-project.sh" ~/.local/bin/new-ds-project
-# Usage:    new-ds-project <name> [options]      (see --help)
+# Usage: ds new [name] [options]      (see ds new --help)
+# Without a name (in a terminal) it asks for the name, description and visibility.
 set -Eeuo pipefail
 
 TEMPLATE_REPO=${DS_TEMPLATE_REPO:-altierispeixoto/ds-template-project}
@@ -11,13 +11,16 @@ VISIBILITY="private"
 OWNER=""
 DESCRIPTION=""
 PARENT_DIR="$PWD"
+VISIBILITY_SET=0
 RUN_SETUP=1
 RUN_PUSH=1
 CREATED_REMOTE=0
 
 usage() {
     cat <<EOF
-Usage: $(basename "$0") <name> [options]
+Usage: ${DS_PROG:-$(basename "$0")} [name] [options]
+
+Without a name, you are asked for the name, description and visibility.
 
 Create a GitHub repository from the template, clone it and configure it:
   1. gh repo create <owner>/<name> --template $TEMPLATE_REPO
@@ -27,7 +30,8 @@ Create a GitHub repository from the template, clone it and configure it:
   5. git push    (triggers the CI workflow)
 
 Options:
-  -p, --public             Create a public repository (default: private)
+  -p, --public             Create a public repository
+      --private            Create a private repository (default)
   -o, --owner OWNER        GitHub user or organisation (default: the authenticated user)
   -d, --description TEXT   Repository and pyproject.toml description
   -t, --template REPO      Template repository (default: \$DS_TEMPLATE_REPO or $TEMPLATE_REPO)
@@ -52,7 +56,8 @@ die() {
 NAME=""
 while [ $# -gt 0 ]; do
     case "$1" in
-        -p | --public) VISIBILITY="public" ;;
+        -p | --public) VISIBILITY="public"; VISIBILITY_SET=1 ;;
+        --private) VISIBILITY="private"; VISIBILITY_SET=1 ;;
         -o | --owner) OWNER=${2:?"--owner requires a value"}; shift ;;
         -d | --description) DESCRIPTION=${2:?"--description requires a value"}; shift ;;
         -t | --template) TEMPLATE_REPO=${2:?"--template requires a value"}; shift ;;
@@ -69,9 +74,41 @@ while [ $# -gt 0 ]; do
     shift
 done
 
+valid_name() { [[ "$1" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]]; }
+
+# Interactive mode: no name given and attached to a terminal
+INTERACTIVE=0
+if [ -z "$NAME" ] && { [ -t 0 ] || [ "${DS_FORCE_INTERACTIVE:-0}" = 1 ]; }; then
+    INTERACTIVE=1
+    ask() { # ask <prompt> <default>: prints the answer (or the default)
+        local answer
+        read -r -p "$1${2:+ [$2]}: " answer || answer=""
+        printf '%s' "${answer:-$2}"
+    }
+    while :; do
+        NAME=$(ask "Project name" "")
+        if [ -z "$NAME" ]; then
+            echo "  A name is required." >&2
+        elif ! valid_name "$NAME"; then
+            echo "  Use letters, digits, '.', '-' or '_' (no spaces)." >&2
+        else
+            break
+        fi
+    done
+    [ -n "$DESCRIPTION" ] || DESCRIPTION=$(ask "Description (optional)" "")
+    if [ "$VISIBILITY_SET" -eq 0 ]; then
+        while :; do
+            VISIBILITY=$(ask "Visibility (private/public)" "private")
+            case "$VISIBILITY" in
+                private | public) break ;;
+                *) echo "  Answer 'private' or 'public'." >&2 ;;
+            esac
+        done
+    fi
+fi
+
 [ -n "$NAME" ] || { usage >&2; exit 1; }
-[[ "$NAME" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]] ||
-    die "invalid name '$NAME': use letters, digits, '.', '-' or '_'"
+valid_name "$NAME" || die "invalid name '$NAME': use letters, digits, '.', '-' or '_'"
 
 # ---------------------------------------------------------------------------
 # Pre-flight checks (nothing is created before all of them pass)
@@ -98,6 +135,15 @@ if gh repo view "$FULL_NAME" >/dev/null 2>&1; then
 fi
 gh repo view "$TEMPLATE_REPO" >/dev/null 2>&1 || die "template repository $TEMPLATE_REPO not found"
 ok "Ready to create $FULL_NAME ($VISIBILITY) from $TEMPLATE_REPO"
+if [ "$INTERACTIVE" -eq 1 ]; then
+    echo "   Directory:   $TARGET"
+    [ -z "$DESCRIPTION" ] || echo "   Description: $DESCRIPTION"
+    read -r -p "Create it? [Y/n] " confirm || confirm="n"
+    case "$confirm" in
+        "" | [Yy] | [Yy][Ee][Ss]) ;;
+        *) echo "Cancelled. Nothing was created."; exit 0 ;;
+    esac
+fi
 
 # From here on, explain how to recover if anything fails
 on_error() {

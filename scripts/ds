@@ -1,0 +1,71 @@
+#!/usr/bin/env bash
+# ds: Data Science project toolkit
+#
+#   ds new [name] [options]     create a project on GitHub from the template
+#   ds doctor                   check tools, logins and the template repository
+#   ds template rebuild [dir]   rebuild the GitHub template from this repository
+set -euo pipefail
+
+# Resolve the real location of this script (it is usually called through a symlink)
+source_path=${BASH_SOURCE[0]}
+while [ -L "$source_path" ]; do
+    link_target=$(readlink "$source_path")
+    case "$link_target" in
+        /*) source_path=$link_target ;;
+        *) source_path=$(dirname "$source_path")/$link_target ;;
+    esac
+done
+SCRIPTS_DIR=$(cd "$(dirname "$source_path")" && pwd)
+REPO_ROOT=$(dirname "$SCRIPTS_DIR")
+
+usage() {
+    cat <<USAGE
+ds: Data Science project toolkit
+
+Usage: ds <command> [options]
+
+Commands:
+  new [name] [options]       Create a project on GitHub from the template (asks when no name is given)
+  doctor                     Check tools, logins and the template repository
+  template rebuild [dir]     Rebuild the GitHub template repository (default: ../ds-template-project)
+  help [command]             Show help
+
+Run 'ds <command> --help' for the options of a command.
+USAGE
+}
+
+command=${1:-help}
+[ $# -eq 0 ] || shift
+
+case "$command" in
+    new)
+        DS_PROG="ds new" exec "$SCRIPTS_DIR/new-project.sh" "$@"
+        ;;
+    doctor)
+        exec "$SCRIPTS_DIR/doctor.sh" "$@"
+        ;;
+    template)
+        case "${1:-}" in
+            rebuild)
+                shift
+                exec "$SCRIPTS_DIR/build_github_template.sh" "${1:-$(dirname "$REPO_ROOT")/ds-template-project}"
+                ;;
+            *)
+                echo "Usage: ds template rebuild [dir]   (default dir: $(dirname "$REPO_ROOT")/ds-template-project)" >&2
+                [ "${1:-}" = "-h" ] || [ "${1:-}" = "--help" ] || exit 1
+                ;;
+        esac
+        ;;
+    help | -h | --help)
+        case "${1:-}" in
+            new) exec "$0" new --help ;;
+            *) usage ;;
+        esac
+        ;;
+    *)
+        echo "ds: unknown command '$command'" >&2
+        echo >&2
+        usage >&2
+        exit 1
+        ;;
+esac

@@ -37,18 +37,21 @@ uv pip install git+ssh://git@github.com/altierispeixoto/ds-template.git
 
 There are two ways to start a project:
 
-**Option A: from the GitHub template, in one command**
+**Option A: from the GitHub template, with the `ds` command**
 
 ```bash
-# once per machine: put the command on your PATH (see "Setting Up a New Machine")
+# once per machine: put `ds` on your PATH (see "Setting Up a New Machine")
 scripts/install.sh
 
-new-ds-project acme-churn -d "Customer churn model"            # private repo under your account
-new-ds-project acme-churn --public --owner my-org --dir ~/work  # see --help for all options
+ds new                                              # asks for name, description and visibility
+ds new acme-churn -d "Customer churn model"         # private repo under your account
+ds new acme-churn --public --owner my-org --dir ~/work
+ds doctor                                           # check tools, logins and the template repository
+ds help                                             # all commands; ds new --help for all options
 ```
 
-It checks the prerequisites (`git`, `gh` authenticated, `just`, `uv`, git user/email) before creating
-anything, then creates the repository from the template, clones it, runs `just init` and `just setup`,
+`ds new` checks the prerequisites (`git`, `gh` authenticated, `just`, `uv`, git user/email) before creating
+anything (and, when it asked for the details, confirms before creating), then creates the repository from the template, clones it, runs `just init` and `just setup`,
 and pushes, which triggers CI. If a step fails after the repository was created, it prints how to
 continue or start over. Set `DS_TEMPLATE_REPO=owner/repo` to use another template.
 
@@ -148,13 +151,13 @@ gh auth login
 git config --global user.name "Your Name"
 git config --global user.email "you@example.com"
 
-# 3. The new-ds-project command
+# 3. The ds command
 gh repo clone altierispeixoto/ds-template ~/work/projects/ds-template
 ~/work/projects/ds-template/scripts/install.sh
 ```
 
-`install.sh` links `new-ds-project` into `~/.local/bin`, adds that directory to the PATH (fish) or tells
-you how to (bash/zsh), and lists any missing prerequisite. It is safe to re-run.
+`install.sh` links `ds` into `~/.local/bin`, adds that directory to the PATH (fish) or tells you how to
+(bash/zsh), and runs `ds doctor` to list any missing prerequisite. It is safe to re-run.
 
 Existing projects come back with `gh repo clone` + `just setup`. Their data comes back with `dvc pull`
 only if a DVC remote was configured (`uv run dvc remote add -d storage s3://bucket/path && uv run dvc push`):
@@ -165,7 +168,7 @@ without one, data in `data/` exists only on the machine that created it.
 The template repository is generated from this extension, so change templates here and rebuild it:
 
 ```bash
-scripts/build_github_template.sh ../ds-template-project   # renders the project, locks dependencies, stages changes
+ds template rebuild                                       # renders the project into ../ds-template-project, locks dependencies, stages changes
 git -C ../ds-template-project diff --cached                 # review
 git -C ../ds-template-project commit -m "chore: update template"
 git -C ../ds-template-project push
