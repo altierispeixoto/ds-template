@@ -1,7 +1,7 @@
-# Data Science Template Generator 
+# Data Science Template Generator
 
 [![License](https://img.shields.io/github/license/altierispeixoto/ds-template)](LICENSE)
-[![Python Version](https://img.shields.io/badge/python-3.8%2B-blue)](pyproject.toml)
+[![Python Version](https://img.shields.io/badge/python-3.10%2B-blue)](pyproject.toml)
 [![Code style: ruff](https://img.shields.io/badge/code%20style-ruff-000000.svg)](https://github.com/astral-sh/ruff)
 
 A professional Data Science project template generator that sets up a standardized, production-ready project structure with best practices in mind.
@@ -12,7 +12,7 @@ A professional Data Science project template generator that sets up a standardiz
 - 🐳 Docker containerization
 - 📊 Data versioning with DVC
 - 🔍 Code quality tools (Ruff, pre-commit)
-- 📓 Jupyter notebook templates
+- 📓 [marimo](https://marimo.io/) notebook template (reactive, git-friendly `.py` notebooks)
 - 🗃️ Organized data directory structure
 - 🧪 Testing framework setup
 - 🔒 Environment management
@@ -22,8 +22,10 @@ A professional Data Science project template generator that sets up a standardiz
 
 ### Prerequisites
 
-- Python 3.10 or higher
-- uv package manager (`pip install uv`)
+- Python 3.10 or higher (generated projects require 3.11+)
+- [uv](https://github.com/astral-sh/uv) package manager
+- [just](https://github.com/casey/just) task runner
+- [gh](https://cli.github.com/) GitHub CLI (to create repositories)
 
 ### Installation
 
@@ -33,8 +35,42 @@ uv pip install git+ssh://git@github.com/altierispeixoto/ds-template.git
 
 ### Create a New Project
 
+There are two ways to start a project:
+
+**Option A: from the GitHub template, in one command**
+
+```bash
+# once per machine: put the command on your PATH (see "Setting Up a New Machine")
+scripts/install.sh
+
+new-ds-project acme-churn -d "Customer churn model"            # private repo under your account
+new-ds-project acme-churn --public --owner my-org --dir ~/work  # see --help for all options
+```
+
+It checks the prerequisites (`git`, `gh` authenticated, `just`, `uv`, git user/email) before creating
+anything, then creates the repository from the template, clones it, runs `just init` and `just setup`,
+and pushes, which triggers CI. If a step fails after the repository was created, it prints how to
+continue or start over. Set `DS_TEMPLATE_REPO=owner/repo` to use another template.
+
+The same steps by hand:
+
+```bash
+gh repo create acme-churn --template altierispeixoto/ds-template-project --private --clone
+cd acme-churn
+just init    # renames the project after the folder, sets author/email from git config, commits
+just setup   # installs dependencies, initialises DVC, installs the git hooks
+git push
+```
+
+Projects created from the template use the fixed package name `core` (`src/core/`).
+
+**Option B: with PyScaffold (custom package name)**
+
 ```bash
 putup --ds-template my_awesome_project
+cd my_awesome_project
+just setup
+just publish # optional: creates a private GitHub repository and pushes
 ```
 
 ## 📁 Project Structure
@@ -44,12 +80,17 @@ The generated project follows a well-organized structure:
 .
 ├── .dockerignore
 ├── .env-template
+├── .gitattributes
+├── .github
+│   └── workflows
+│       └── ci.yml
 ├── .git
 ├── .gitignore
 ├── .pre-commit-config.yaml
 ├── CHANGELOG.rst
-├── CONTRIBUTING.rst
+├── CONTRIBUTING.md
 ├── Dockerfile
+├── LICENSE.txt
 ├── README.md
 ├── data
 │   ├── .gitignore
@@ -59,7 +100,7 @@ The generated project follows a well-organized structure:
 │   └── staging
 ├── justfile
 ├── notebooks
-│   └── template.ipynb
+│   └── template.py
 ├── pyproject.toml
 ├── ruff.toml
 ├── sql
@@ -83,21 +124,64 @@ The generated project follows a well-organized structure:
 
 ## 🏁 Getting Started
 
-1. Generate your project:
-   ```bash
-   putup --ds-template my_awesome_project
-   cd my_awesome_project
-   ```
+After generating a project (it is already a git repository with an initial commit):
 
-2. Initialize git repository:
-   ```bash
-   git init
-   git add .
-   git commit -m "Initial commit"
-   git branch -M main
-   git remote add origin <your-repository-url>
-   git push -u origin main
-   ```
+1. `just setup` installs the dependencies with uv, runs `dvc init` and commits it, and installs the
+   pre-commit and pre-push hooks. It is safe to run again.
+2. `just publish` creates a private GitHub repository with the `gh` CLI and pushes the project
+   (`just publish public` for a public one).
+3. Every push and pull request runs `.github/workflows/ci.yml` (pre-commit hooks and tests).
+
+Run `just` in a generated project to list all recipes (`test`, `lint`, `notebook`, `pre-commit`, ...).
+
+## 💻 Setting Up a New Machine
+
+Everything needed to create projects lives on GitHub, so after a reinstall:
+
+```bash
+# 1. Tools: git and gh from your package manager, then uv and just
+curl -LsSf https://astral.sh/uv/install.sh | sh
+uv tool install rust-just
+
+# 2. Identity
+gh auth login
+git config --global user.name "Your Name"
+git config --global user.email "you@example.com"
+
+# 3. The new-ds-project command
+gh repo clone altierispeixoto/ds-template ~/work/projects/ds-template
+~/work/projects/ds-template/scripts/install.sh
+```
+
+`install.sh` links `new-ds-project` into `~/.local/bin`, adds that directory to the PATH (fish) or tells
+you how to (bash/zsh), and lists any missing prerequisite. It is safe to re-run.
+
+Existing projects come back with `gh repo clone` + `just setup`. Their data comes back with `dvc pull`
+only if a DVC remote was configured (`uv run dvc remote add -d storage s3://bucket/path && uv run dvc push`):
+without one, data in `data/` exists only on the machine that created it.
+
+## 🧩 Maintaining the GitHub Template
+
+The template repository is generated from this extension, so change templates here and rebuild it:
+
+```bash
+scripts/build_github_template.sh ../ds-template-project   # renders the project, locks dependencies, stages changes
+git -C ../ds-template-project diff --cached                 # review
+git -C ../ds-template-project commit -m "chore: update template"
+git -C ../ds-template-project push
+```
+
+The script renders the project with placeholder values (`my-ds-project`, `Your Name`, `you@example.com`)
+that `just init` replaces. Files are synced with `rsync --delete`, so do not edit the template repository by hand.
+
+The first time, create the GitHub repository and mark it as a template:
+
+```bash
+cd ../ds-template-project
+git commit -m "chore: initial template"
+gh repo create altierispeixoto/ds-template-project --public --source . --push
+gh repo edit altierispeixoto/ds-template-project --template
+```
 
 ## 🧹 Code Quality Tools
 
@@ -150,13 +234,13 @@ The configuration for Ruff is in `ruff.toml`. Key features enabled:
    ```bash
    # Copy environment template
    cp .env-template .env
-   
+
    # Edit .env with your configurations
    ```
 
 ## 📚 Documentation
 
-- See [CONTRIBUTING.rst](CONTRIBUTING.rst) for development guidelines
+- See [CONTRIBUTING.md](CONTRIBUTING.md) for development guidelines
 - Check [CHANGELOG.rst](CHANGELOG.rst) for version history
 - Review [justfile](justfile) for common commands
 
